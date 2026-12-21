@@ -87,51 +87,51 @@ private class LobbyView(activity: Activity) : View(activity) {
             null, android.graphics.Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, 900f, 450f, p)
         p.shader = null
-        for (i in 0..7) rect(c, 0f, 55f + i * 48f, 900f, 56f + i * 48f, 0x1237BDF8, 0f)
-        rect(c, 0f, 0f, 900f, 58f, 0xDD080D19)
-        rect(c, 0f, 365f, 900f, 450f, 0xEE080D19)
+        for (i in 0..7) rect(c, 0f, 55f + i * 48f, 900f, 56f + i * 48f, 0x1237BDF8.toInt(), 0f)
+        rect(c, 0f, 0f, 900f, 58f, 0xDD080D19.toInt())
+        rect(c, 0f, 365f, 900f, 450f, 0xEE080D19.toInt())
     }
 
     private fun drawHeader(c: Canvas) {
         text(c, "ANIME STRIKE: LEGENDS", 26f, 34f, 22f, Color.WHITE, true)
-        text(c, "LOBBY  /  SELEÇÃO DE HERÓIS", 27f, 49f, 9f, 0xFF65D8FF, true)
+        text(c, "LOBBY  /  SELEÇÃO DE HERÓIS", 27f, 49f, 9f, 0xFF65D8FF.toInt(), true)
         text(c, "NÍVEL 01", 755f, 27f, 11f, Color.WHITE, true)
-        rect(c, 748f, 34f, 865f, 39f, 0xFF34445C, 3f)
-        rect(c, 748f, 34f, 785f, 39f, 0xFF32C7F4, 3f)
+        rect(c, 748f, 34f, 865f, 39f, 0xFF34445C.toInt(), 3f)
+        rect(c, 748f, 34f, 785f, 39f, 0xFF32C7F4.toInt(), 3f)
     }
 
     private fun drawLeftMenu(c: Canvas) {
-        rect(c, 20f, 82f, 205f, 335f, 0xB8152237, 12f)
-        text(c, "MENU PRINCIPAL", 36f, 108f, 12f, 0xFF75DFFF, true)
+        rect(c, 20f, 82f, 205f, 335f, 0xB8152237.toInt(), 12f)
+        text(c, "MENU PRINCIPAL", 36f, 108f, 12f, 0xFF75DFFF.toInt(), true)
         val items = listOf("JOGAR", "PERSONAGENS", "ARSENAL", "PETS", "LOJA")
         items.forEachIndexed { i, label ->
             val y = 139f + i * 37f
             val active = i == 1
-            if (active) rect(c, 29f, y - 19f, 195f, y + 8f, 0xFF146184, 7f)
-            text(c, label, 43f, y, 12f, if (active) Color.WHITE else 0xFFB7C6D8, active)
+            if (active) rect(c, 29f, y - 19f, 195f, y + 8f, 0xFF146184.toInt(), 7f)
+            text(c, label, 43f, y, 12f, if (active) Color.WHITE else 0xFFB7C6D8.toInt(), active)
         }
-        text(c, "PET INICIAL", 37f, 303f, 9f, 0xFFFFD36B, true)
+        text(c, "PET INICIAL", 37f, 303f, 9f, 0xFFFFD36B.toInt(), true)
         text(c, "HAWK  •  DESBLOQUEADO", 37f, 319f, 9f, Color.WHITE)
     }
 
     private fun drawHero(c: Canvas, hero: Hero) {
-        text(c, "HERÓI EM DESTAQUE", 247f, 91f, 10f, 0xFF8FA8C5, true)
+        text(c, "HERÓI EM DESTAQUE", 247f, 91f, 10f, 0xFF8FA8C5.toInt(), true)
         text(c, hero.name.uppercase(), 247f, 125f, 29f, Color.WHITE, true)
-        text(c, hero.title, 249f, 145f, 10f, 0xFF6DDCFF, true)
-        text(c, hero.power, 249f, 164f, 11f, 0xFFFFD36B, true)
+        text(c, hero.title, 249f, 145f, 10f, 0xFF6DDCFF.toInt(), true)
+        text(c, hero.power, 249f, 164f, 11f, 0xFFFFD36B.toInt(), true)
         // Original vector-style stand-in portrait; replace with licensed character art later.
         val cx = 520f
-        rect(c, 420f, 175f, 626f, 353f, 0x443B8CC8, 20f)
+        rect(c, 420f, 175f, 626f, 353f, 0x443B8CC8.toInt(), 20f)
         p.shader = android.graphics.RadialGradient(cx, 260f, 115f,
-            intArrayOf(0x6654CFFF, 0x0034AADD), null, android.graphics.Shader.TileMode.CLAMP)
+            intArrayOf(0x6654CFFF.toInt(), 0x0034AADD.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
         c.drawCircle(cx, 258f, 115f, p)
         p.shader = null
         drawAvatar(c, cx, 265f, hero)
-        text(c, "VISUAL DE PROTÓTIPO", 457f, 346f, 8f, 0xFF9FB1C8, true)
-        rect(c, 666f, 245f, 858f, 300f, 0xDD14243A, 10f)
-        text(c, "SEU PERSONAGEM", 681f, 267f, 9f, 0xFF8FA8C5, true)
+        text(c, "VISUAL DE PROTÓTIPO", 457f, 346f, 8f, 0xFF9FB1C8.toInt(), true)
+        rect(c, 666f, 245f, 858f, 300f, 0xDD14243A.toInt(), 10f)
+        text(c, "SEU PERSONAGEM", 681f, 267f, 9f, 0xFF8FA8C5.toInt(), true)
         text(c, hero.name, 681f, 288f, 17f, Color.WHITE, true)
-        text(c, "SELECIONADO", 681f, 316f, 9f, 0xFF5BE0A3, true)
+        text(c, "SELECIONADO", 681f, 316f, 9f, 0xFF5BE0A3.toInt(), true)
     }
 
     private fun drawAvatar(c: Canvas, x: Float, y: Float, hero: Hero) {
@@ -157,8 +157,8 @@ private class LobbyView(activity: Activity) : View(activity) {
         }
         c.drawCircle(x - 13f, y - 24f, 3f, paint(Color.DKGRAY))
         c.drawCircle(x + 13f, y - 24f, 3f, paint(Color.DKGRAY))
-        rect(c, x - 15f, y - 5f, x + 15f, y - 2f, 0xFF9C5149, 2f)
-        rect(c, x - 48f, y + 27f, x + 48f, y + 34f, 0x55FFFFFF, 3f)
+        rect(c, x - 15f, y - 5f, x + 15f, y - 2f, 0xFF9C5149.toInt(), 2f)
+        rect(c, x - 48f, y + 27f, x + 48f, y + 34f, 0x55FFFFFF.toInt(), 3f)
     }
 
     private fun Hero.hairColor(): Int = when (hair) {
@@ -175,22 +175,22 @@ private class LobbyView(activity: Activity) : View(activity) {
     }
 
     private fun drawBottomRoster(c: Canvas) {
-        text(c, "ESCOLHA SEU PERSONAGEM", 230f, 390f, 10f, 0xFF9FB4CE, true)
+        text(c, "ESCOLHA SEU PERSONAGEM", 230f, 390f, 10f, 0xFF9FB4CE.toInt(), true)
         val start = 230f
         heroes.forEachIndexed { i, hero ->
             val x = start + i * 64f
             val active = i == selected
-            rect(c, x, 400f, x + 58f, 440f, if (active) 0xFF17658A else 0xFF17243A, 6f)
+            rect(c, x, 400f, x + 58f, 440f, if (active) 0xFF17658A.toInt() else 0xFF17243A.toInt(), 6f)
             c.drawCircle(x + 29f, 416f, 8f, paint(hero.color))
             text(c, hero.name.take(7), x + 4f, 434f, 7f, Color.WHITE, active)
         }
     }
 
     private fun drawFooter(c: Canvas) {
-        rect(c, 706f, 82f, 866f, 130f, 0xFF17658A, 9f)
+        rect(c, 706f, 82f, 866f, 130f, 0xFF17658A.toInt(), 9f)
         text(c, "INICIAR", 751f, 111f, 16f, Color.WHITE, true)
-        text(c, message, 230f, 355f, 9f, 0xFF66DDAA, true)
-        text(c, "PROTÓTIPO • PERSONAGENS E INTERFACE EM DESENVOLVIMENTO", 230f, 372f, 8f, 0xFF71849D)
+        text(c, message, 230f, 355f, 9f, 0xFF66DDAA.toInt(), true)
+        text(c, "PROTÓTIPO • PERSONAGENS E INTERFACE EM DESENVOLVIMENTO", 230f, 372f, 8f, 0xFF71849D.toInt())
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
