@@ -35,7 +35,10 @@ class MainActivity : Activity() {
 }
 
 private class Lobby3DView(activity: Activity) : GLSurfaceView(activity) {
-    @Volatile var heroIndex = 0
+    @Volatile private var currentHero = 0
+    var heroIndex: Int
+        get() = currentHero
+        set(value) { currentHero = value; renderer3d.selected = value }
     private val renderer3d = LobbyRenderer()
     init {
         setEGLContextClientVersion(2)
@@ -103,7 +106,7 @@ private class LobbyRenderer : GLSurfaceView.Renderer {
     private var sphereCount=0
     private val projection=FloatArray(16); private val view=FloatArray(16)
     private val vp=FloatArray(16); private val model=FloatArray(16); private val mvp=FloatArray(16)
-    @Volatile private var selected=0
+    @Volatile var selected=0
     private var angle=0f
     private val vertexShader="attribute vec3 aPos; uniform mat4 uMVP; void main(){ gl_Position=uMVP*vec4(aPos,1.0); }"
     private val fragmentShader="precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor=uColor; }"
