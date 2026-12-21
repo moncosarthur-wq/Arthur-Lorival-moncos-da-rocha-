@@ -40,6 +40,8 @@ private class Lobby3DView(activity: Activity) : GLSurfaceView(activity) {
         get() = currentHero
         set(value) { currentHero = value; renderer3d.selected = value }
     private val renderer3d = LobbyRenderer()
+    fun rotateCamera(delta: Float) { renderer3d.cameraAngle += delta }
+    fun showArsenal(show: Boolean) { renderer3d.arsenalMode = show }
     init {
         setEGLContextClientVersion(2)
         setRenderer(renderer3d)
@@ -51,6 +53,8 @@ private class LobbyHud(context: android.content.Context, private val scene: Lobb
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val names = listOf("MELIODAS","ELIZABETH","BAN","KING","DIANE","GOWTHER","MERLIN","ESCANOR","ZELDRIS","ESTAROSSA")
     private var selected = 0
+    private var arsenal = false
+    private var lastX = 0f
     private fun box(c: Canvas,l:Float,t:Float,r:Float,b:Float,color:Int,rad:Float=10f) { paint.color=color; c.drawRoundRect(l,t,r,b,rad,rad,paint) }
     private fun label(c:Canvas,s:String,x:Float,y:Float,size:Float,color:Int,bold:Boolean=true) { paint.color=color; paint.textSize=size; paint.typeface=if(bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT; c.drawText(s,x,y,paint) }
     override fun onDraw(c:Canvas) {
@@ -63,15 +67,15 @@ private class LobbyHud(context: android.content.Context, private val scene: Lobb
         box(c,22f,83f,194f,310f,0xB90A1B2C.toInt())
         label(c,"MENU",38f,108f,12f,0xFF72DFFF.toInt())
         listOf("JOGAR","PERSONAGENS","ARSENAL","PETS","LOJA").forEachIndexed { i,s ->
-            if(i==1) box(c,30f,119f+i*35f,186f,147f+i*35f,0xDD12658A.toInt(),7f)
+            if((!arsenal && i==1) || (arsenal && i==2)) box(c,30f,119f+i*35f,186f,147f+i*35f,0xDD12658A.toInt(),7f)
             label(c,s,42f,140f+i*35f,11f,if(i==1) Color.WHITE else 0xFFD5E4F2.toInt())
         }
         label(c,"PET INICIAL",38f,282f,9f,0xFFFFD36B.toInt())
         label(c,"HAWK  •  DESBLOQUEADO",38f,298f,8f,Color.WHITE)
         box(c,690f,78f,876f,158f,0xC9091B2D.toInt())
-        label(c,"HERÓI EM DESTAQUE",706f,101f,9f,0xFF77DFFF.toInt())
-        label(c,names[selected],706f,128f,17f,Color.WHITE)
-        label(c,"PERSONAGEM 3D",706f,145f,8f,0xFF62DDAA.toInt())
+        label(c,if(arsenal) "ARSENAL 3D" else "HERÓI EM DESTAQUE",706f,101f,9f,0xFF77DFFF.toInt())
+        label(c,if(arsenal) "RIFLE DE ASSALTO" else names[selected],706f,128f,if(arsenal) 13f else 17f,Color.WHITE)
+        label(c,if(arsenal) "TOQUE ARSENAL PARA VOLTAR" else "PERSONAGEM 3D",706f,145f,8f,0xFF62DDAA.toInt())
         box(c,700f,174f,875f,228f,0xFF087DA5.toInt(),9f)
         label(c,"JOGAR",773f,207f,18f,Color.WHITE)
         box(c,218f,378f,875f,447f,0xD9081424.toInt(),8f)
@@ -81,16 +85,19 @@ private class LobbyHud(context: android.content.Context, private val scene: Lobb
             box(c,x,402f,x+58f,440f,if(i==selected) 0xFF14769B.toInt() else 0xFF1B2B40.toInt(),6f)
             label(c,s.take(7),x+4f,426f,7f,Color.WHITE)
         }
-        label(c,"CENÁRIO 3D • CÂMERA DINÂMICA • HAWK",230f,365f,8f,0xFFB5C7DA.toInt())
+        label(c,if(arsenal) "ARMAS • RIFLE / PISTOLA / ESPADA" else "ARRASTE A TELA PARA GIRAR A CÂMERA • HAWK",230f,365f,8f,0xFFB5C7DA.toInt())
         c.restore()
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
+        if(e.action==MotionEvent.ACTION_DOWN) { lastX=e.x; return true }
+        if(e.action==MotionEvent.ACTION_MOVE) { val dx=e.x-lastX; lastX=e.x; if(kotlin.math.abs(dx)>1f) scene.rotateCamera(dx/width*150f); return true }
         if(e.action==MotionEvent.ACTION_UP) {
             val x=e.x/(width/900f); val y=e.y/(height/450f)
-            if(y in 400f..450f && x>=225f) {
+            if(x in 20f..200f && y in 180f..235f) { arsenal=!arsenal; scene.showArsenal(arsenal); invalidate() }
+            else if(y in 400f..450f && x>=225f && !arsenal) {
                 val i=((x-230f)/64f).toInt()
                 if(i in names.indices) { selected=i; scene.heroIndex=i; invalidate() }
-            } else if(x in 690f..880f && y in 170f..235f) {
+            } else if(x in 690f..880f && y in 170f..235f && !arsenal) {
                 android.widget.Toast.makeText(context,"Partidas ainda estão em desenvolvimento.",android.widget.Toast.LENGTH_SHORT).show()
             }
         }
@@ -108,6 +115,8 @@ private class LobbyRenderer : GLSurfaceView.Renderer {
     private val vp=FloatArray(16); private val model=FloatArray(16); private val mvp=FloatArray(16)
     @Volatile var selected=0
     private var angle=0f
+    @Volatile var cameraAngle=0f
+    @Volatile var arsenalMode=false
     private val vertexShader="attribute vec3 aPos; uniform mat4 uMVP; void main(){ gl_Position=uMVP*vec4(aPos,1.0); }"
     private val fragmentShader="precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor=uColor; }"
     override fun onSurfaceCreated(gl:GL10?,config:EGLConfig?) {
@@ -123,7 +132,8 @@ private class LobbyRenderer : GLSurfaceView.Renderer {
     override fun onDrawFrame(gl:GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         angle+=0.25f
-        Matrix.setLookAtM(view,0,0f,3.2f,8.8f,0f,1.1f,0f,0f,1f,0f)
+        val orbit=Math.toRadians(cameraAngle.toDouble())
+        Matrix.setLookAtM(view,0,(sin(orbit)*8.8).toFloat(),3.2f,(cos(orbit)*8.8).toFloat(),0f,1.1f,0f,0f,1f,0f)
         Matrix.multiplyMM(vp,0,projection,0,view,0)
         GLES20.glUseProgram(program)
         // floor and illuminated circular-style stage
@@ -150,6 +160,14 @@ private class LobbyRenderer : GLSurfaceView.Renderer {
         for(i in -2..2) drawSphere(i*.14f,2.27f+if(i%2==0).18f else .05f,0f,.13f,.27f,.13f,.08f,.09f,.12f,rot)
         drawSphere(-.15f,1.58f,.31f,.045f,.035f,.025f,.1f,.85f,1f,rot)
         drawSphere(.15f,1.58f,.31f,.045f,.035f,.025f,.1f,.85f,1f,rot)
+        // Arsenal display: a simple 3D rifle built from solid geometry
+        if(arsenalMode) {
+            drawCube(0f,1.55f,.25f,1.45f,.13f,.14f,.16f,.19f,.23f, -18f)
+            drawCube(.55f,1.55f,.25f,.62f,.09f,.09f,.10f,.13f,.17f, -18f)
+            drawCube(-.48f,1.40f,.25f,.34f,.25f,.18f,.20f,.23f,.28f, -18f)
+            drawCube(.02f,1.35f,.25f,.16f,.36f,.16f,.12f,.15f,.19f, -18f)
+            drawCube(.05f,1.72f,.25f,.24f,.10f,.12f,.08f,.38f,.48f, -18f)
+        }
         // Hawk companion hovering near the hero
         val hx=1.0f+cos(angle*.035f)*.12f
         drawSphere(hx,1.12f,.25f,.25f,.19f,.22f,.9f,.88f,.78f,0f)
