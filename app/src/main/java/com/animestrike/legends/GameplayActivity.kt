@@ -48,7 +48,7 @@ private class MatchHud(c:android.content.Context, val game:MatchView) : View(c) 
         p.color=0xD9071728.toInt(); c.drawRoundRect(18f,16f,310f,86f,12f,12f,p)
         p.color=Color.WHITE; p.textSize=21f; p.typeface=Paint().typeface
         c.drawText("ANIME STRIKE • TREINO",32f,44f,p)
-        p.textSize=15f; c.drawText("ALVOS: ${game.world.kills}    VIDA: 100%",32f,68f,p)
+        p.textSize=15f; c.drawText("ABATES: ${game.world.kills}    DEMÔNIOS • GIGANTES/FADAS • ROBÔS",32f,68f,p)
         circle(c,w*.17f,h*.78f,r,0x665E9AB8)
         circle(c,w*.17f+sx*r*.58f,h*.78f+sy*r*.58f,r*.38f,0xDD8BDFFF.toInt())
         circle(c,w*.86f,h*.78f,min(w,h)*.085f,0xDDC33B36.toInt())
@@ -74,7 +74,7 @@ private class MatchHud(c:android.content.Context, val game:MatchView) : View(c) 
 private class MatchRenderer : GLSurfaceView.Renderer {
     @Volatile var moveX=0f; @Volatile var moveZ=0f; @Volatile var shots=0
     @Volatile var kills=0
-    private var done=0; private val hp=intArrayOf(3,3,3)
+    private var done=0; private val hp=intArrayOf(3,3,3,4,4,4,2,2)
     private var px=0f; private var pz=0f; private var program=0; private var cube:FloatBuffer?=null
     private val proj=FloatArray(16); private val view=FloatArray(16); private val vp=FloatArray(16); private val model=FloatArray(16); private val mvp=FloatArray(16)
     override fun onSurfaceCreated(gl:GL10?,cfg:EGLConfig?) {
@@ -95,7 +95,36 @@ private class MatchRenderer : GLSurfaceView.Renderer {
         for(i in -4..4) draw(i*1.7f,.02f,-5f,.08f,.08f,8f,.08f,.25f,.32f)
         draw(px,.75f,pz,.62f,1.35f,.48f,.08f,.62f,.82f)
         draw(px,.22f,pz,.72f,.3f,.7f,.12f,.16f,.22f)
-        for(i in hp.indices) if(hp[i]>0) { val x=(i-1)*2.5f; draw(x,.75f,-5f,.72f,1.35f,.58f,.78f,.16f,.12f); draw(x,1.55f,-5f,.76f,.12f,.62f,.95f,.48f,.12f) }
+        // Inimigos provisórios feitos com primitivas 3D: demônios, gigantes/fadas corrompidos e autômatos.
+        for(i in hp.indices) if(hp[i]>0) {
+            val x=(i-3.5f)*1.65f
+            val z=if(i<2) -5.2f else if(i<6) -7.2f else -5.8f
+            when {
+                i<2 -> { // Demônios: corpo vermelho-escuro e chifres
+                    draw(x,.72f,z,.68f,1.25f,.55f,.58f,.08f,.12f)
+                    draw(x,1.48f,z,.55f,.48f,.52f,.78f,.12f,.12f)
+                    draw(x-.23f,1.83f,z,.12f,.32f,.12f,.92f,.45f,.12f)
+                    draw(x+.23f,1.83f,z,.12f,.32f,.12f,.92f,.45f,.12f)
+                }
+                i<6 -> { // Gigantes e fadas controlados: silhueta maior e aura violeta
+                    draw(x,1.05f,z,1.12f,2.05f,.82f,.35f,.24f,.62f)
+                    draw(x,2.22f,z,.78f,.72f,.72f,.55f,.38f,.78f)
+                    draw(x-.72f,1.35f,z,.34f,1.45f,.38f,.48f,.32f,.72f)
+                    draw(x+.72f,1.35f,z,.34f,1.45f,.38f,.48f,.32f,.72f)
+                    if(i%2==1) {
+                        draw(x-.65f,2.05f,z-.12f,.9f,.08f,.18f,.72f,.78f,.95f)
+                        draw(x+.65f,2.05f,z-.12f,.9f,.08f,.18f,.72f,.78f,.95f)
+                    }
+                }
+                else -> { // Soldados robóticos de Edimburgo
+                    draw(x,.78f,z,.72f,1.38f,.62f,.38f,.48f,.55f)
+                    draw(x,1.58f,z,.68f,.58f,.62f,.56f,.65f,.7f)
+                    draw(x,1.62f,z-.33f,.32f,.12f,.08f,.98f,.22f,.12f)
+                    draw(x-.48f,1.05f,z,.2f,.85f,.25f,.3f,.4f,.48f)
+                    draw(x+.48f,1.05f,z,.2f,.85f,.25f,.3f,.4f,.48f)
+                }
+            }
+        }
     }
     private fun draw(x:Float,y:Float,z:Float,sx:Float,sy:Float,sz:Float,r:Float,g:Float,b:Float) {
         val buf=cube?:return
