@@ -157,7 +157,7 @@ private class LobbyRenderer : GLSurfaceView.Renderer {
         drawSphere(-.2f,.48f,0f,.2f,.48f,.22f,.12f,.16f,.22f,rot)
         drawSphere(.2f,.48f,0f,.2f,.48f,.22f,.12f,.16f,.22f,rot)
         // spiky hair silhouette and glowing eyes
-        for(i in -2..2) drawSphere(i*.14f,2.27f+if(i%2==0).18f else .05f,0f,.13f,.27f,.13f,.08f,.09f,.12f,rot)
+        for(i in -2..2) drawSphere(i*.14f,2.27f+if (i % 2 == 0) 0.18f else 0.05f,0f,.13f,.27f,.13f,.08f,.09f,.12f,rot)
         drawSphere(-.15f,1.58f,.31f,.045f,.035f,.025f,.1f,.85f,1f,rot)
         drawSphere(.15f,1.58f,.31f,.045f,.035f,.025f,.1f,.85f,1f,rot)
         // Arsenal display: a simple 3D rifle built from solid geometry
