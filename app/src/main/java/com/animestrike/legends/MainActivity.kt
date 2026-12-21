@@ -98,7 +98,7 @@ private class LobbyHud(context: android.content.Context, private val scene: Lobb
                 val i=((x-230f)/64f).toInt()
                 if(i in names.indices) { selected=i; scene.heroIndex=i; invalidate() }
             } else if(x in 690f..880f && y in 170f..235f && !arsenal) {
-                android.widget.Toast.makeText(context,"Partidas ainda estão em desenvolvimento.",android.widget.Toast.LENGTH_SHORT).show()
+                context.startActivity(android.content.Intent(context, GameplayActivity::class.java))
             }
         }
         return true
