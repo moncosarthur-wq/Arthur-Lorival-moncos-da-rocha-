@@ -18,6 +18,7 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 class GameplayActivity : Activity() {
     private lateinit var game: MatchView
@@ -75,6 +76,9 @@ private class MatchRenderer : GLSurfaceView.Renderer {
     @Volatile var moveX=0f; @Volatile var moveZ=0f; @Volatile var shots=0
     @Volatile var kills=0
     private var done=0; private val hp=intArrayOf(3,3,3,4,4,4,2,2)
+    private val enemyX=FloatArray(8) { (it-3.5f)*1.65f }
+    private val enemyZ=FloatArray(8) { if(it<2) -5.2f else if(it<6) -7.2f else -5.8f }
+    private var lastFrameNs=0L
     private var px=0f; private var pz=0f; private var program=0; private var cube:FloatBuffer?=null
     private val proj=FloatArray(16); private val view=FloatArray(16); private val vp=FloatArray(16); private val model=FloatArray(16); private val mvp=FloatArray(16)
     override fun onSurfaceCreated(gl:GL10?,cfg:EGLConfig?) {
@@ -87,7 +91,20 @@ private class MatchRenderer : GLSurfaceView.Renderer {
     override fun onSurfaceChanged(gl:GL10?,w:Int,h:Int) { GLES20.glViewport(0,0,w,h); Matrix.perspectiveM(proj,0,55f,w.toFloat()/max(1,h),.1f,100f) }
     override fun onDrawFrame(gl:GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-        px=(px+moveX*.035f).coerceIn(-5f,5f); pz=(pz+moveZ*.035f).coerceIn(-5f,5f)
+        val now=System.nanoTime()
+        val dt=if(lastFrameNs==0L) 0.016f else ((now-lastFrameNs)/1_000_000_000f).coerceIn(0f,0.05f)
+        lastFrameNs=now
+        px=(px+moveX*2.1f*dt).coerceIn(-5f,5f); pz=(pz+moveZ*2.1f*dt).coerceIn(-5f,5f)
+        // Inimigos só começam a perseguir quando detectam o jogador dentro do raio de visão.
+        for(i in hp.indices) if(hp[i]>0) {
+            val dx=px-enemyX[i]; val dz=pz-enemyZ[i]
+            val distance=sqrt(dx*dx+dz*dz)
+            if(distance<10f && distance>1.35f) {
+                val speed=when { i<2 -> 1.05f; i<6 -> 0.78f; else -> 0.92f }
+                enemyX[i]+=dx/distance*speed*dt
+                enemyZ[i]+=dz/distance*speed*dt
+            }
+        }
         while(done<shots) { val t=hp.indexOfFirst{it>0}; if(t>=0){hp[t]--;if(hp[t]==0)kills++};done++ }
         Matrix.setLookAtM(view,0,px,3.1f,pz+6.5f,px,1f,pz-1.8f,0f,1f,0f); Matrix.multiplyMM(vp,0,proj,0,view,0)
         GLES20.glUseProgram(program)
@@ -97,8 +114,8 @@ private class MatchRenderer : GLSurfaceView.Renderer {
         draw(px,.22f,pz,.72f,.3f,.7f,.12f,.16f,.22f)
         // Inimigos provisórios feitos com primitivas 3D: demônios, gigantes/fadas corrompidos e autômatos.
         for(i in hp.indices) if(hp[i]>0) {
-            val x=(i-3.5f)*1.65f
-            val z=if(i<2) -5.2f else if(i<6) -7.2f else -5.8f
+            val x=enemyX[i]
+            val z=enemyZ[i]
             when {
                 i<2 -> { // Demônios: corpo vermelho-escuro e chifres
                     draw(x,.72f,z,.68f,1.25f,.55f,.58f,.08f,.12f)
