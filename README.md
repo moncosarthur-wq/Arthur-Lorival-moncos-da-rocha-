@@ -17,3 +17,5 @@ Primeira base Android do protótipo.
 6. Extraia o ZIP e instale o arquivo `app-debug.apk` no Android.
 
 Este é apenas o protótipo técnico inicial. Ainda não contém o jogo completo, personagens, lobby, armas ou multiplayer.
+
+<!-- build trigger -->
