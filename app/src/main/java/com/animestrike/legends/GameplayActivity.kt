@@ -99,7 +99,10 @@ private class MatchRenderer : GLSurfaceView.Renderer {
         for(i in hp.indices) if(hp[i]>0) {
             val dx=px-enemyX[i]; val dz=pz-enemyZ[i]
             val distance=sqrt(dx*dx+dz*dz)
-            if(distance<10f && distance>1.35f) {
+            val detected = if(i<6) distance<10f else shots>0 && distance<12f
+            if(detected && distance>1.35f) {
+                // Demônios e criaturas corrompidas reagem ao detectar o jogador.
+                // Autômatos de Edimburgo só entram em combate depois que o jogador inicia um ataque.
                 val speed=when { i<2 -> 1.05f; i<6 -> 0.78f; else -> 0.92f }
                 enemyX[i]+=dx/distance*speed*dt
                 enemyZ[i]+=dz/distance*speed*dt
