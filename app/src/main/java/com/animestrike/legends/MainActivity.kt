@@ -1,217 +1,193 @@
 package com.animestrike.legends
 
 import android.app.Activity
+import android.opengl.GLES20
+import android.opengl.GLSurfaceView
+import android.opengl.Matrix
 import android.os.Bundle
+import android.view.MotionEvent
+import android.view.View
+import android.widget.FrameLayout
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RectF
-import android.view.MotionEvent
-import android.view.View
-import android.widget.Toast
-import kotlin.math.min
+import kotlin.math.cos
+import kotlin.math.sin
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
 
 class MainActivity : Activity() {
+    private lateinit var scene: Lobby3DView
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.decorView.systemUiVisibility =
-            (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
-        setContentView(LobbyView(this))
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        val frame = FrameLayout(this)
+        scene = Lobby3DView(this)
+        frame.addView(scene, FrameLayout.LayoutParams(-1, -1))
+        frame.addView(LobbyHud(this, scene), FrameLayout.LayoutParams(-1, -1))
+        setContentView(frame)
+    }
+    override fun onResume() { super.onResume(); if (::scene.isInitialized) scene.onResume() }
+    override fun onPause() { if (::scene.isInitialized) scene.onPause(); super.onPause() }
+}
+
+private class Lobby3DView(activity: Activity) : GLSurfaceView(activity) {
+    @Volatile var heroIndex = 0
+    private val renderer3d = LobbyRenderer()
+    init {
+        setEGLContextClientVersion(2)
+        setRenderer(renderer3d)
+        renderMode = RENDERMODE_CONTINUOUSLY
     }
 }
 
-private data class Hero(
-    val name: String,
-    val title: String,
-    val power: String,
-    val color: Int,
-    val hair: Int
-)
-
-private class LobbyView(activity: Activity) : View(activity) {
-    private val heroes = listOf(
-        Hero("Meliodas", "CAPITÃO DOS SETE PECADOS", "PODER: DEMONÍACO", Color.rgb(56, 190, 170), 0),
-        Hero("Elizabeth", "PRINCESA DE LIONES", "PODER: CURA E LUZ", Color.rgb(235, 190, 220), 1),
-        Hero("Ban", "A RAPOSA DA GANÂNCIA", "PODER: ROUBO", Color.rgb(190, 65, 80), 2),
-        Hero("King", "O URSO DA PREGUIÇA", "PODER: ESPÍRITO SAGRADO", Color.rgb(80, 150, 220), 3),
-        Hero("Diane", "A SERPENTE DA INVEJA", "PODER: CRIAÇÃO", Color.rgb(190, 125, 190), 4),
-        Hero("Gowther", "O BODE DA LUXÚRIA", "PODER: INVASÃO", Color.rgb(220, 170, 120), 5),
-        Hero("Merlin", "O JABALI DA GULA", "PODER: INFINITO", Color.rgb(100, 100, 190), 6),
-        Hero("Escanor", "O LEÃO DO ORGULHO", "PODER: SOLAR", Color.rgb(220, 145, 55), 7),
-        Hero("Zeldris", "LÍDER DOS DEZ MANDAMENTOS", "PODER: DEMONÍACO", Color.rgb(150, 55, 75), 8),
-        Hero("Estarossa", "UM DOS DEZ MANDAMENTOS", "PODER: DEMONÍACO", Color.rgb(105, 85, 145), 9)
-    )
+private class LobbyHud(context: android.content.Context, private val scene: Lobby3DView) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val names = listOf("MELIODAS","ELIZABETH","BAN","KING","DIANE","GOWTHER","MERLIN","ESCANOR","ZELDRIS","ESTAROSSA")
     private var selected = 0
-    private var message = "PERSONAGEM SELECIONADO"
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val scaleW get() = width / 900f
-    private val scaleH get() = height / 450f
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        canvas.save()
-        canvas.scale(scaleW, scaleH)
-        drawBackground(canvas)
-        drawHeader(canvas)
-        drawLeftMenu(canvas)
-        drawHero(canvas, heroes[selected])
-        drawBottomRoster(canvas)
-        drawFooter(canvas)
-        canvas.restore()
-    }
-
-    private fun paint(color: Int, size: Float = 1f, bold: Boolean = false): Paint {
-        p.color = color
-        p.textSize = size
-        p.typeface = if (bold) android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-                     else android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
-        p.style = Paint.Style.FILL
-        p.shader = null
-        return p
-    }
-
-    private fun rect(c: Canvas, l: Float, t: Float, r: Float, b: Float, color: Int, radius: Float = 0f) {
-        c.drawRoundRect(l, t, r, b, radius, radius, paint(color))
-    }
-
-    private fun text(c: Canvas, value: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false) {
-        c.drawText(value, x, y, paint(color, size, bold))
-    }
-
-    private fun drawBackground(c: Canvas) {
-        p.shader = android.graphics.LinearGradient(0f, 0f, 900f, 450f,
-            intArrayOf(Color.rgb(8, 14, 29), Color.rgb(19, 31, 53), Color.rgb(7, 12, 25)),
-            null, android.graphics.Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, 900f, 450f, p)
-        p.shader = null
-        for (i in 0..7) rect(c, 0f, 55f + i * 48f, 900f, 56f + i * 48f, 0x1237BDF8.toInt(), 0f)
-        rect(c, 0f, 0f, 900f, 58f, 0xDD080D19.toInt())
-        rect(c, 0f, 365f, 900f, 450f, 0xEE080D19.toInt())
-    }
-
-    private fun drawHeader(c: Canvas) {
-        text(c, "ANIME STRIKE: LEGENDS", 26f, 34f, 22f, Color.WHITE, true)
-        text(c, "LOBBY  /  SELEÇÃO DE HERÓIS", 27f, 49f, 9f, 0xFF65D8FF.toInt(), true)
-        text(c, "NÍVEL 01", 755f, 27f, 11f, Color.WHITE, true)
-        rect(c, 748f, 34f, 865f, 39f, 0xFF34445C.toInt(), 3f)
-        rect(c, 748f, 34f, 785f, 39f, 0xFF32C7F4.toInt(), 3f)
-    }
-
-    private fun drawLeftMenu(c: Canvas) {
-        rect(c, 20f, 82f, 205f, 335f, 0xB8152237.toInt(), 12f)
-        text(c, "MENU PRINCIPAL", 36f, 108f, 12f, 0xFF75DFFF.toInt(), true)
-        val items = listOf("JOGAR", "PERSONAGENS", "ARSENAL", "PETS", "LOJA")
-        items.forEachIndexed { i, label ->
-            val y = 139f + i * 37f
-            val active = i == 1
-            if (active) rect(c, 29f, y - 19f, 195f, y + 8f, 0xFF146184.toInt(), 7f)
-            text(c, label, 43f, y, 12f, if (active) Color.WHITE else 0xFFB7C6D8.toInt(), active)
+    private fun box(c: Canvas,l:Float,t:Float,r:Float,b:Float,color:Int,rad:Float=10f) { paint.color=color; c.drawRoundRect(l,t,r,b,rad,rad,paint) }
+    private fun label(c:Canvas,s:String,x:Float,y:Float,size:Float,color:Int,bold:Boolean=true) { paint.color=color; paint.textSize=size; paint.typeface=if(bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT; c.drawText(s,x,y,paint) }
+    override fun onDraw(c:Canvas) {
+        super.onDraw(c)
+        val sx=width/900f; val sy=height/450f
+        c.save(); c.scale(sx,sy)
+        box(c,0f,0f,900f,55f,0xCC07111F.toInt(),0f)
+        label(c,"ANIME STRIKE: LEGENDS",24f,32f,20f,Color.WHITE)
+        label(c,"LOBBY 3D  /  TEMPORADA 01",26f,47f,8f,0xFF72DFFF.toInt())
+        box(c,22f,83f,194f,310f,0xB90A1B2C.toInt())
+        label(c,"MENU",38f,108f,12f,0xFF72DFFF.toInt())
+        listOf("JOGAR","PERSONAGENS","ARSENAL","PETS","LOJA").forEachIndexed { i,s ->
+            if(i==1) box(c,30f,119f+i*35f,186f,147f+i*35f,0xDD12658A.toInt(),7f)
+            label(c,s,42f,140f+i*35f,11f,if(i==1) Color.WHITE else 0xFFD5E4F2.toInt())
         }
-        text(c, "PET INICIAL", 37f, 303f, 9f, 0xFFFFD36B.toInt(), true)
-        text(c, "HAWK  •  DESBLOQUEADO", 37f, 319f, 9f, Color.WHITE)
-    }
-
-    private fun drawHero(c: Canvas, hero: Hero) {
-        text(c, "HERÓI EM DESTAQUE", 247f, 91f, 10f, 0xFF8FA8C5.toInt(), true)
-        text(c, hero.name.uppercase(), 247f, 125f, 29f, Color.WHITE, true)
-        text(c, hero.title, 249f, 145f, 10f, 0xFF6DDCFF.toInt(), true)
-        text(c, hero.power, 249f, 164f, 11f, 0xFFFFD36B.toInt(), true)
-        // Original vector-style stand-in portrait; replace with licensed character art later.
-        val cx = 520f
-        rect(c, 420f, 175f, 626f, 353f, 0x443B8CC8.toInt(), 20f)
-        p.shader = android.graphics.RadialGradient(cx, 260f, 115f,
-            intArrayOf(0x6654CFFF.toInt(), 0x0034AADD.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
-        c.drawCircle(cx, 258f, 115f, p)
-        p.shader = null
-        drawAvatar(c, cx, 265f, hero)
-        text(c, "VISUAL DE PROTÓTIPO", 457f, 346f, 8f, 0xFF9FB1C8.toInt(), true)
-        rect(c, 666f, 245f, 858f, 300f, 0xDD14243A.toInt(), 10f)
-        text(c, "SEU PERSONAGEM", 681f, 267f, 9f, 0xFF8FA8C5.toInt(), true)
-        text(c, hero.name, 681f, 288f, 17f, Color.WHITE, true)
-        text(c, "SELECIONADO", 681f, 316f, 9f, 0xFF5BE0A3.toInt(), true)
-    }
-
-    private fun drawAvatar(c: Canvas, x: Float, y: Float, hero: Hero) {
-        val skin = Color.rgb(245, 202, 170)
-        // shoulders and outfit
-        val body = Path().apply {
-            moveTo(x - 63f, y + 80f); lineTo(x - 48f, y + 22f)
-            lineTo(x - 22f, y + 7f); lineTo(x + 22f, y + 7f)
-            lineTo(x + 48f, y + 22f); lineTo(x + 63f, y + 80f); close()
+        label(c,"PET INICIAL",38f,282f,9f,0xFFFFD36B.toInt())
+        label(c,"HAWK  •  DESBLOQUEADO",38f,298f,8f,Color.WHITE)
+        box(c,690f,78f,876f,158f,0xC9091B2D.toInt())
+        label(c,"HERÓI EM DESTAQUE",706f,101f,9f,0xFF77DFFF.toInt())
+        label(c,names[selected],706f,128f,17f,Color.WHITE)
+        label(c,"PERSONAGEM 3D",706f,145f,8f,0xFF62DDAA.toInt())
+        box(c,700f,174f,875f,228f,0xFF087DA5.toInt(),9f)
+        label(c,"JOGAR",773f,207f,18f,Color.WHITE)
+        box(c,218f,378f,875f,447f,0xD9081424.toInt(),8f)
+        label(c,"ESCOLHA SEU HERÓI",232f,395f,9f,0xFF8FAAC5.toInt())
+        names.forEachIndexed { i,s ->
+            val x=230f+i*64f
+            box(c,x,402f,x+58f,440f,if(i==selected) 0xFF14769B.toInt() else 0xFF1B2B40.toInt(),6f)
+            label(c,s.take(7),x+4f,426f,7f,Color.WHITE)
         }
-        c.drawPath(body, paint(hero.color))
-        c.drawCircle(x, y - 25f, 38f, paint(skin))
-        c.drawOval(x - 41f, y - 71f, x + 41f, y - 3f, paint(hero.hairColor()))
-        // hair spikes
-        for (i in -2..2) {
-            val spike = Path().apply {
-                moveTo(x + i * 15f - 12f, y - 48f)
-                lineTo(x + i * 15f, y - 88f - (if (i % 2 == 0) 8f else 0f))
-                lineTo(x + i * 15f + 13f, y - 47f)
-                close()
-            }
-            c.drawPath(spike, paint(hero.hairColor()))
-        }
-        c.drawCircle(x - 13f, y - 24f, 3f, paint(Color.DKGRAY))
-        c.drawCircle(x + 13f, y - 24f, 3f, paint(Color.DKGRAY))
-        rect(c, x - 15f, y - 5f, x + 15f, y - 2f, 0xFF9C5149.toInt(), 2f)
-        rect(c, x - 48f, y + 27f, x + 48f, y + 34f, 0x55FFFFFF.toInt(), 3f)
+        label(c,"CENÁRIO 3D • CÂMERA DINÂMICA • HAWK",230f,365f,8f,0xFFB5C7DA.toInt())
+        c.restore()
     }
-
-    private fun Hero.hairColor(): Int = when (hair) {
-        0 -> Color.rgb(35, 38, 43)
-        1 -> Color.rgb(245, 225, 185)
-        2 -> Color.rgb(225, 225, 230)
-        3 -> Color.rgb(80, 65, 55)
-        4 -> Color.rgb(180, 145, 105)
-        5 -> Color.rgb(225, 205, 175)
-        6 -> Color.rgb(95, 65, 125)
-        7 -> Color.rgb(235, 185, 65)
-        8 -> Color.rgb(35, 25, 35)
-        else -> Color.rgb(185, 160, 190)
-    }
-
-    private fun drawBottomRoster(c: Canvas) {
-        text(c, "ESCOLHA SEU PERSONAGEM", 230f, 390f, 10f, 0xFF9FB4CE.toInt(), true)
-        val start = 230f
-        heroes.forEachIndexed { i, hero ->
-            val x = start + i * 64f
-            val active = i == selected
-            rect(c, x, 400f, x + 58f, 440f, if (active) 0xFF17658A.toInt() else 0xFF17243A.toInt(), 6f)
-            c.drawCircle(x + 29f, 416f, 8f, paint(hero.color))
-            text(c, hero.name.take(7), x + 4f, 434f, 7f, Color.WHITE, active)
-        }
-    }
-
-    private fun drawFooter(c: Canvas) {
-        rect(c, 706f, 82f, 866f, 130f, 0xFF17658A.toInt(), 9f)
-        text(c, "INICIAR", 751f, 111f, 16f, Color.WHITE, true)
-        text(c, message, 230f, 355f, 9f, 0xFF66DDAA.toInt(), true)
-        text(c, "PROTÓTIPO • PERSONAGENS E INTERFACE EM DESENVOLVIMENTO", 230f, 372f, 8f, 0xFF71849D.toInt())
-    }
-
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.action == MotionEvent.ACTION_UP) {
-            val x = event.x / scaleW
-            val y = event.y / scaleH
-            if (y in 396f..450f && x >= 225f) {
-                val index = ((x - 230f) / 64f).toInt()
-                if (index in heroes.indices) {
-                    selected = index
-                    message = "${heroes[selected].name.uppercase()} SELECIONADO"
-                    invalidate()
-                }
-            } else if (x in 700f..875f && y in 75f..140f) {
-                Toast.makeText(context, "Lobby de teste: partida ainda será implementada.", Toast.LENGTH_SHORT).show()
-            } else if (x in 20f..205f && y in 115f..190f) {
-                selected = 0
-                message = "MELIODAS SELECIONADO"
-                invalidate()
+    override fun onTouchEvent(e:MotionEvent):Boolean {
+        if(e.action==MotionEvent.ACTION_UP) {
+            val x=e.x/(width/900f); val y=e.y/(height/450f)
+            if(y in 400f..450f && x>=225f) {
+                val i=((x-230f)/64f).toInt()
+                if(i in names.indices) { selected=i; scene.heroIndex=i; invalidate() }
+            } else if(x in 690f..880f && y in 170f..235f) {
+                android.widget.Toast.makeText(context,"Partidas ainda estão em desenvolvimento.",android.widget.Toast.LENGTH_SHORT).show()
             }
         }
         return true
+    }
+}
+
+private class LobbyRenderer : GLSurfaceView.Renderer {
+    private var program=0
+    private var cube:FloatBuffer?=null
+    private var sphere:FloatBuffer?=null
+    private var cubeCount=0
+    private var sphereCount=0
+    private val projection=FloatArray(16); private val view=FloatArray(16)
+    private val vp=FloatArray(16); private val model=FloatArray(16); private val mvp=FloatArray(16)
+    @Volatile private var selected=0
+    private var angle=0f
+    private val vertexShader="attribute vec3 aPos; uniform mat4 uMVP; void main(){ gl_Position=uMVP*vec4(aPos,1.0); }"
+    private val fragmentShader="precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor=uColor; }"
+    override fun onSurfaceCreated(gl:GL10?,config:EGLConfig?) {
+        GLES20.glClearColor(0.025f,0.055f,0.10f,1f)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        program=link(vertexShader,fragmentShader)
+        cube=buffer(cubeVertices()); cubeCount=cubeVertices().size/3
+        val sv=sphereVertices(18,24); sphere=buffer(sv); sphereCount=sv.size/3
+    }
+    override fun onSurfaceChanged(gl:GL10?,w:Int,h:Int) {
+        GLES20.glViewport(0,0,w,h); Matrix.perspectiveM(projection,0,48f,w.toFloat()/h.coerceAtLeast(1),0.1f,100f)
+    }
+    override fun onDrawFrame(gl:GL10?) {
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        angle+=0.25f
+        Matrix.setLookAtM(view,0,0f,3.2f,8.8f,0f,1.1f,0f,0f,1f,0f)
+        Matrix.multiplyMM(vp,0,projection,0,view,0)
+        GLES20.glUseProgram(program)
+        // floor and illuminated circular-style stage
+        drawCube(0f,-0.18f,0f,10f,0.25f,10f,0.10f,0.18f,0.27f)
+        drawCube(0f,0.03f,0f,3.4f,0.16f,3.4f,0.06f,0.35f,0.48f)
+        drawCube(0f,0.14f,0f,2.8f,0.12f,2.8f,0.08f,0.16f,0.24f)
+        // distant futuristic structures
+        for(i in -3..3) {
+            drawCube(i*1.8f,0.65f,-3.3f,0.16f,1.3f,0.16f,0.08f,0.35f,0.52f)
+            drawCube(i*1.8f,1.35f,-3.3f,0.5f,0.06f,0.5f,0.04f,0.22f,0.34f)
+        }
+        // character turntable: stylized low-poly 3D hero, not a flat portrait
+        val colors=arrayOf(floatArrayOf(.08f,.72f,.62f),floatArrayOf(.82f,.65f,.78f),floatArrayOf(.65f,.12f,.2f),floatArrayOf(.2f,.45f,.8f),floatArrayOf(.62f,.38f,.68f),floatArrayOf(.75f,.52f,.3f),floatArrayOf(.35f,.22f,.62f),floatArrayOf(.9f,.55f,.12f),floatArrayOf(.28f,.12f,.2f),floatArrayOf(.5f,.38f,.65f))
+        val col=colors[selected.coerceIn(0,9)]
+        val rot=angle*0.45f
+        drawSphere(0f,1.55f,0f,.39f,.48f,.34f,.92f,.75f,.62f,rot)
+        drawSphere(0f,1.95f,0f,.43f,.42f,.38f,(col[0]*.65f).coerceAtMost(1f),(col[1]*.65f).coerceAtMost(1f),(col[2]*.65f).coerceAtMost(1f),rot)
+        drawCube(0f,1.05f,0f,.72f,.72f,.38f,col[0],col[1],col[2],rot)
+        drawSphere(-.48f,1.1f,0f,.19f,.48f,.2f,col[0],col[1],col[2],rot)
+        drawSphere(.48f,1.1f,0f,.19f,.48f,.2f,col[0],col[1],col[2],rot)
+        drawSphere(-.2f,.48f,0f,.2f,.48f,.22f,.12f,.16f,.22f,rot)
+        drawSphere(.2f,.48f,0f,.2f,.48f,.22f,.12f,.16f,.22f,rot)
+        // spiky hair silhouette and glowing eyes
+        for(i in -2..2) drawSphere(i*.14f,2.27f+if(i%2==0).18f else .05f,0f,.13f,.27f,.13f,.08f,.09f,.12f,rot)
+        drawSphere(-.15f,1.58f,.31f,.045f,.035f,.025f,.1f,.85f,1f,rot)
+        drawSphere(.15f,1.58f,.31f,.045f,.035f,.025f,.1f,.85f,1f,rot)
+        // Hawk companion hovering near the hero
+        val hx=1.0f+cos(angle*.035f)*.12f
+        drawSphere(hx,1.12f,.25f,.25f,.19f,.22f,.9f,.88f,.78f,0f)
+        drawSphere(hx,1.28f,.28f,.17f,.15f,.16f,.92f,.9f,.82f,0f)
+        drawSphere(hx-.12f,1.29f,.29f,.12f,.08f,.08f,.65f,.72f,.78f,angle)
+        drawSphere(hx+.12f,1.29f,.29f,.12f,.08f,.08f,.65f,.72f,.78f,-angle)
+        drawSphere(hx,1.25f,.43f,.07f,.04f,.06f,1f,.55f,.08f,0f)
+    }
+    private fun drawCube(x:Float,y:Float,z:Float,sx:Float,sy:Float,sz:Float,r:Float,g:Float,b:Float,rotation:Float=0f) {
+        Matrix.setIdentityM(model,0); Matrix.translateM(model,0,x,y,z); Matrix.rotateM(model,0,rotation,0f,1f,0f); Matrix.scaleM(model,0,sx,sy,sz); draw(cube,cubeCount,model,r,g,b)
+    }
+    private fun drawSphere(x:Float,y:Float,z:Float,sx:Float,sy:Float,sz:Float,r:Float,g:Float,b:Float,rotation:Float) {
+        Matrix.setIdentityM(model,0); Matrix.translateM(model,0,x,y,z); Matrix.rotateM(model,0,rotation,0f,1f,0f); Matrix.scaleM(model,0,sx,sy,sz); draw(sphere,sphereCount,model,r,g,b)
+    }
+    private fun draw(buf:FloatBuffer?,count:Int,m:FloatArray,r:Float,g:Float,b:Float) {
+        if(buf==null) return
+        Matrix.multiplyMM(mvp,0,vp,0,m,0)
+        val pos=GLES20.glGetAttribLocation(program,"aPos")
+        GLES20.glEnableVertexAttribArray(pos); GLES20.glVertexAttribPointer(pos,3,GLES20.GL_FLOAT,false,0,buf)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program,"uMVP"),1,false,mvp,0)
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(program,"uColor"),r,g,b,1f)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,count)
+        GLES20.glDisableVertexAttribArray(pos); buf.position(0)
+    }
+    private fun link(v:String,f:String):Int {
+        fun compile(type:Int,src:String):Int { val s=GLES20.glCreateShader(type); GLES20.glShaderSource(s,src); GLES20.glCompileShader(s); return s }
+        val p=GLES20.glCreateProgram(); GLES20.glAttachShader(p,compile(GLES20.GL_VERTEX_SHADER,v)); GLES20.glAttachShader(p,compile(GLES20.GL_FRAGMENT_SHADER,f)); GLES20.glLinkProgram(p); return p
+    }
+    private fun buffer(a:FloatArray):FloatBuffer { val b=ByteBuffer.allocateDirect(a.size*4).order(ByteOrder.nativeOrder()).asFloatBuffer(); b.put(a).position(0); return b }
+    private fun cubeVertices():FloatArray {
+        val v=floatArrayOf(-.5f,-.5f,.5f,.5f,-.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,.5f,.5f,-.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,-.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,.5f,.5f,-.5f,.5f,-.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,-.5f,.5f,-.5f,-.5f,.5f,.5f,.5f,-.5f,.5f,.5f)
+        return v
+    }
+    private fun sphereVertices(lat:Int,lon:Int):FloatArray {
+        val out=ArrayList<Float>()
+        for(i in 0 until lat) { val a1=Math.PI*i/lat; val a2=Math.PI*(i+1)/lat
+            for(j in 0 until lon) { val b1=2*Math.PI*j/lon; val b2=2*Math.PI*(j+1)/lon
+                fun point(a:Double,b:Double) { out.add((sin(a)*cos(b)).toFloat()); out.add(cos(a).toFloat()); out.add((sin(a)*sin(b)).toFloat()) }
+                point(a1,b1); point(a2,b1); point(a2,b2); point(a1,b1); point(a2,b2); point(a1,b2)
+            }
+        }
+        return out.toFloatArray()
     }
 }
